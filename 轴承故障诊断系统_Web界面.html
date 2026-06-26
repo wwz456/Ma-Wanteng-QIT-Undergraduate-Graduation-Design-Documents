@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>轴承故障诊断系统</title>
+  <style>
+    :root {
+      --navy: #192c45;
+      --page: #f2f5f9;
+      --panel: #ffffff;
+      --line: #c9d3df;
+      --line-soft: #dbe3ec;
+      --text: #17243a;
+      --muted: #667487;
+      --menu: #f7f9fc;
+      --menu-active: #d9e9fb;
+      --blue: #1872bd;
+      --red: #c73b38;
+      --green: #27643e;
+      --orange: #d56f12;
+      --hint: #eef8f2;
+      --hint-line: #d5eadc;
+      --danger-bg: #fff0f0;
+      --danger-line: #f1b7b7;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--page);
+      color: var(--text);
+      font-family: "Microsoft YaHei", "SimHei", "Segoe UI", Arial, sans-serif;
+    }
+
+    .topbar {
+      height: 80px;
+      background: var(--navy);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      padding: 0 40px;
+      font-size: 30px;
+      font-weight: 700;
+      letter-spacing: 0;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 326px 1fr;
+      gap: 34px;
+      padding: 36px 30px 30px;
+      max-width: 1500px;
+      margin: 0 auto;
+    }
+
+    .sidebar,
+    .content {
+      background: var(--panel);
+      border: 2px solid var(--line);
+    }
+
+    .sidebar {
+      min-height: 706px;
+      padding: 38px 28px;
+    }
+
+    .menu {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .menu button {
+      width: 100%;
+      height: 48px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--menu);
+      color: var(--text);
+      cursor: pointer;
+      font-size: 24px;
+      font-weight: 650;
+      letter-spacing: 0;
+      transition: background-color 160ms ease, border-color 160ms ease;
+    }
+
+    .menu button:hover,
+    .menu button.active {
+      background: var(--menu-active);
+      border-color: #b6cce6;
+    }
+
+    .content {
+      min-height: 706px;
+      padding: 40px 38px;
+      position: relative;
+    }
+
+    .view {
+      display: none;
+    }
+
+    .view.active {
+      display: block;
+    }
+
+    h1 {
+      margin: 0 0 30px;
+      font-size: 32px;
+      line-height: 1.2;
+      letter-spacing: 0;
+    }
+
+    h2 {
+      margin: 0 0 18px;
+      font-size: 22px;
+      letter-spacing: 0;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 118px minmax(220px, 360px);
+      gap: 22px 30px;
+      align-items: center;
+      margin-left: 18px;
+      max-width: 530px;
+    }
+
+    .label {
+      color: var(--muted);
+      font-size: 18px;
+      font-weight: 650;
+    }
+
+    input,
+    select {
+      width: 100%;
+      height: 44px;
+      border: 1px solid var(--line-soft);
+      border-radius: 6px;
+      background: #f6f8fb;
+      color: #24324a;
+      padding: 0 16px;
+      font: 650 15px "Consolas", "Microsoft YaHei", monospace;
+    }
+
+    select {
+      font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif;
+    }
+
+    .status {
+      margin: 34px 0 0 18px;
+      width: min(510px, 100%);
+      min-height: 62px;
+      border: 1px solid var(--hint-line);
+      background: var(--hint);
+      color: #4a7d61;
+      padding: 20px 16px;
+      font-size: 17px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+    }
+
+    .split {
+      display: grid;
+      grid-template-columns: minmax(420px, 600px) minmax(260px, 1fr);
+      gap: 40px;
+      align-items: start;
+    }
+
+    .signal-box {
+      border: 1px solid #b9c9dc;
+      background: #f8fbff;
+      height: 342px;
+      width: 100%;
+      padding: 14px 14px 8px;
+    }
+
+    #signalCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .diagnosis {
+      padding-top: 28px;
+      font-size: 24px;
+      line-height: 1.9;
+      white-space: nowrap;
+    }
+
+    .diagnosis .red {
+      color: var(--red);
+    }
+
+    .diagnosis .green {
+      color: var(--green);
+    }
+
+    .diagnosis .orange {
+      color: var(--orange);
+    }
+
+    .primary-action {
+      margin-top: 34px;
+      width: 290px;
+      height: 72px;
+      border: 1px solid #f07d7d;
+      border-radius: 12px;
+      background: var(--danger-bg);
+      color: #9a2727;
+      font-size: 22px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 120ms ease, background-color 120ms ease;
+    }
+
+    .primary-action:hover {
+      background: #ffe6e6;
+      transform: translateY(-1px);
+    }
+
+    .subgrid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(260px, 1fr));
+      gap: 20px;
+    }
+
+    .card {
+      border: 1px solid var(--line);
+      background: #fbfcfe;
+      border-radius: 8px;
+      padding: 22px 24px;
+    }
+
+    .metric-row,
+    .export-row,
+    .log-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 18px;
+      border-bottom: 1px solid #e6edf4;
+      padding: 11px 0;
+      font-size: 16px;
+    }
+
+    .metric-row:last-child,
+    .export-row:last-child,
+    .log-row:last-child {
+      border-bottom: 0;
+    }
+
+    .value {
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 16px;
+    }
+
+    th,
+    td {
+      border-bottom: 1px solid #e4ebf3;
+      padding: 12px 10px;
+      text-align: left;
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 700;
+      background: #f6f8fb;
+    }
+
+    .button-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-top: 22px;
+    }
+
+    .secondary-action {
+      height: 42px;
+      border: 1px solid #b8c8da;
+      border-radius: 6px;
+      background: #f7f9fc;
+      color: var(--text);
+      padding: 0 22px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .secondary-action:hover {
+      background: #eaf3ff;
+    }
+
+    .report {
+      margin-top: 26px;
+      border: 1px solid var(--line);
+      background: #fbfcfe;
+      border-radius: 8px;
+      padding: 18px 20px;
+      color: #26354d;
+      font: 15px/1.8 "Consolas", "Microsoft YaHei", monospace;
+      display: none;
+      white-space: pre-wrap;
+    }
+
+    .report.show {
+      display: block;
+    }
+
+    .note {
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.8;
+      margin-top: 20px;
+    }
+
+    @media (max-width: 980px) {
+      .topbar {
+        height: 68px;
+        padding: 0 22px;
+        font-size: 24px;
+      }
+
+      .workspace {
+        grid-template-columns: 1fr;
+        padding: 20px;
+        gap: 18px;
+      }
+
+      .sidebar {
+        min-height: auto;
+        padding: 18px;
+      }
+
+      .menu {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px;
+      }
+
+      .menu button {
+        font-size: 18px;
+      }
+
+      .content {
+        min-height: 640px;
+        padding: 28px 22px;
+      }
+
+      h1 {
+        font-size: 26px;
+      }
+
+      .form-grid,
+      .status {
+        margin-left: 0;
+      }
+
+      .split,
+      .subgrid {
+        grid-template-columns: 1fr;
+      }
+
+      .diagnosis {
+        font-size: 20px;
+        white-space: normal;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">轴承故障诊断系统</header>
+
+  <main class="workspace">
+    <aside class="sidebar">
+      <nav class="menu" aria-label="系统菜单">
+        <button class="active" data-view="import">数据导入</button>
+        <button data-view="preprocess">预处理设置</button>
+        <button data-view="diagnosis">模型诊断</button>
+        <button data-view="export">结果导出</button>
+        <button data-view="logs">系统日志</button>
+      </nav>
+    </aside>
+
+    <section class="content">
+      <section id="view-import" class="view active">
+        <h1>数据导入与预处理参数</h1>
+        <div class="form-grid">
+          <label class="label" for="dataFile">数据文件</label>
+          <input id="dataFile" value="CWRU_OHP_3HP.csv" />
+
+          <label class="label" for="windowLength">窗口长度</label>
+          <input id="windowLength" value="1024" readonly />
+
+          <label class="label" for="overlap">重叠率</label>
+          <input id="overlap" value="50%" />
+
+          <label class="label" for="normalize">标准化</label>
+          <input id="normalize" value="Z-score" />
+
+          <label class="label" for="targetSamples">目标域样本</label>
+          <input id="targetSamples" value="每类10个" />
+        </div>
+        <div id="importStatus" class="status">状态：文件读取成功，已完成滤波、分段与源域统计量标准化。</div>
+        <div class="button-row" style="margin-left:18px">
+          <button class="secondary-action" id="readDataBtn">读取并预处理</button>
+          <button class="secondary-action" data-jump="diagnosis">进入模型诊断</button>
+        </div>
+      </section>
+
+      <section id="view-preprocess" class="view">
+        <h1>预处理设置</h1>
+        <div class="subgrid">
+          <div class="card">
+            <h2>信号分段</h2>
+            <div class="metric-row"><span>采样频率</span><span class="value">12,000 Hz</span></div>
+            <div class="metric-row"><span>样本窗口</span><span class="value">1024 点</span></div>
+            <div class="metric-row"><span>重叠比例</span><span class="value">50%</span></div>
+            <div class="metric-row"><span>工况数量</span><span class="value">4 工况</span></div>
+            <div class="metric-row"><span>故障类别</span><span class="value">10 类</span></div>
+          </div>
+          <div class="card">
+            <h2>特征工程</h2>
+            <div class="metric-row"><span>时域特征</span><span class="value">13 维</span></div>
+            <div class="metric-row"><span>频域特征</span><span class="value">9 维</span></div>
+            <div class="metric-row"><span>特征维度</span><span class="value">22 维</span></div>
+            <div class="metric-row"><span>归一化方法</span><span class="value">StandardScaler</span></div>
+            <div class="metric-row"><span>输入张量</span><span class="value">(B, 1, 22)</span></div>
+          </div>
+        </div>
+        <p class="note">预处理流程与论文图示保持一致：原始振动信号经固定窗口分段后提取 22 维手工特征，再输入 LSTM 特征提取器进行故障分类与域适应诊断。</p>
+      </section>
+
+      <section id="view-diagnosis" class="view">
+        <h1>实时振动信号与诊断结果</h1>
+        <div class="split">
+          <div class="signal-box">
+            <canvas id="signalCanvas" width="600" height="342" aria-label="实时振动信号曲线"></canvas>
+          </div>
+          <div class="diagnosis">
+            <div class="red">诊断类别： 内圈故障&nbsp; IF-14</div>
+            <div class="green">置信度： 96.8%</div>
+            <div>推理延迟： 9.8 ms</div>
+            <div class="orange">告警等级： 二级预警</div>
+            <button class="primary-action" id="reportBtn">生成诊断报告</button>
+          </div>
+        </div>
+        <div id="diagnosisReport" class="report">诊断报告
+数据文件：CWRU_OHP_3HP.csv
+目标工况：1797 r/min
+诊断类别：内圈故障 IF-14
+置信度：96.8%
+推理延迟：9.8 ms
+告警等级：二级预警
+处理流程：数据导入 -> 分段滤波 -> Z-score 标准化 -> LSTM+DANN/MMD 诊断</div>
+      </section>
+
+      <section id="view-export" class="view">
+        <h1>结果导出</h1>
+        <div class="card">
+          <h2>诊断结果汇总</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>样本编号</th>
+                <th>诊断类别</th>
+                <th>置信度</th>
+                <th>推理延迟</th>
+                <th>告警等级</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>Target-001</td><td>IF-14</td><td>96.8%</td><td>9.8 ms</td><td>二级预警</td></tr>
+              <tr><td>Target-002</td><td>Normal</td><td>98.1%</td><td>9.5 ms</td><td>正常</td></tr>
+              <tr><td>Target-003</td><td>BF-7</td><td>94.6%</td><td>10.2 ms</td><td>一级预警</td></tr>
+            </tbody>
+          </table>
+          <div class="button-row">
+            <button class="secondary-action" id="exportCsvBtn">导出 CSV</button>
+            <button class="secondary-action" id="exportReportBtn">导出诊断报告</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-logs" class="view">
+        <h1>系统日志</h1>
+        <div class="card">
+          <div class="log-row"><span>09:12:01</span><span class="value">系统初始化完成</span></div>
+          <div class="log-row"><span>09:12:04</span><span class="value">读取 CWRU_OHP_3HP.csv</span></div>
+          <div class="log-row"><span>09:12:08</span><span class="value">完成 Z-score 标准化与特征提取</span></div>
+          <div class="log-row"><span>09:12:11</span><span class="value">模型推理完成，类别 IF-14，置信度 96.8%</span></div>
+          <div id="dynamicLog" class="log-row"><span>09:12:12</span><span class="value">等待用户导出报告</span></div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    const buttons = Array.from(document.querySelectorAll(".menu button"));
+    const views = new Map(Array.from(document.querySelectorAll(".view")).map((view) => [view.id.replace("view-", ""), view]));
+    const signalCanvas = document.getElementById("signalCanvas");
+    const signalCtx = signalCanvas.getContext("2d");
+    const reportText = document.getElementById("diagnosisReport").textContent.trim();
+
+    function showView(name) {
+      buttons.forEach((button) => button.classList.toggle("active", button.dataset.view === name));
+      views.forEach((view, key) => view.classList.toggle("active", key === name));
+      if (name === "diagnosis") {
+        requestAnimationFrame(drawSignal);
+      }
+    }
+
+    function drawSignal() {
+      const w = signalCanvas.width;
+      const h = signalCanvas.height;
+      signalCtx.clearRect(0, 0, w, h);
+      signalCtx.fillStyle = "#f8fbff";
+      signalCtx.fillRect(0, 0, w, h);
+      signalCtx.strokeStyle = "#1b74bd";
+      signalCtx.lineWidth = 2;
+      signalCtx.beginPath();
+      for (let i = 0; i < 58; i += 1) {
+        const x = 16 + (i / 57) * (w - 32);
+        const base = Math.sin(i * 0.48) * 72 + Math.sin(i * 1.13) * 18;
+        const ripple = Math.sin(i * 2.4) * 10;
+        const y = h * 0.52 - base - ripple;
+        if (i === 0) signalCtx.moveTo(x, y);
+        else signalCtx.lineTo(x, y);
+      }
+      signalCtx.stroke();
+    }
+
+    function downloadText(filename, content, type = "text/plain;charset=utf-8") {
+      const blob = new Blob([content], { type });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    buttons.forEach((button) => button.addEventListener("click", () => showView(button.dataset.view)));
+    document.querySelectorAll("[data-jump]").forEach((button) => {
+      button.addEventListener("click", () => showView(button.dataset.jump));
+    });
+
+    document.getElementById("readDataBtn").addEventListener("click", () => {
+      const status = document.getElementById("importStatus");
+      status.textContent = "状态：文件读取成功，已完成滤波、分段、特征提取与标准化。";
+      document.getElementById("dynamicLog").innerHTML = "<span>09:12:16</span><span class=\"value\">用户重新执行数据导入与预处理</span>";
+    });
+
+    document.getElementById("reportBtn").addEventListener("click", () => {
+      document.getElementById("diagnosisReport").classList.toggle("show");
+    });
+
+    document.getElementById("exportCsvBtn").addEventListener("click", () => {
+      downloadText(
+        "bearing_diagnosis_result.csv",
+        "sample_id,label,confidence,latency_ms,warning_level\nTarget-001,IF-14,96.8%,9.8,二级预警\nTarget-002,Normal,98.1%,9.5,正常\nTarget-003,BF-7,94.6%,10.2,一级预警\n",
+        "text/csv;charset=utf-8"
+      );
+    });
+
+    document.getElementById("exportReportBtn").addEventListener("click", () => {
+      downloadText("bearing_diagnosis_report.txt", reportText);
+    });
+
+    window.addEventListener("resize", drawSignal);
+    drawSignal();
+  </script>
+</body>
+</html>

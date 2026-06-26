@@ -1,0 +1,49 @@
+马万腾-毕业设计完整代码 使用说明
+
+1. 完整训练与评估
+   python 马万腾-毕业设计完整代码.py
+
+   等同于：
+   python 马万腾-毕业设计完整代码.py --mode train
+
+   程序会读取 prepared_transfer_data 中的 X.npy/y.npy、X1.npy/y1.npy、
+   X2.npy/y2.npy、X3.npy/y3.npy，按原毕业设计代码流程提取22维时频特征，
+   训练 No-Adapt、DANN、MMD 三种模型，并输出混淆矩阵、损失曲线、t-SNE、
+   训练报告和模型权重。
+
+2. 快速验证程序是否能跑通
+   python 马万腾-毕业设计完整代码.py --mode quick --epochs 20 --sample-limit 120 --skip-tsne
+
+3. 添加新数据到指定工况
+   python 马万腾-毕业设计完整代码.py --mode add-data --input-file 新数据.csv --condition 1797rpm --label IF-14
+
+   支持 CSV、TXT、MAT、NPY。长信号会按窗口自动分段；二维 NPY 会被视为已经分段好的样本矩阵。
+   工况可写 1730rpm、1750rpm、1772rpm、1797rpm，也可写 0、1、2、3。
+   标签可写 Normal、IF-7、BF-7、OF-7、IF-14、BF-14、OF-14、IF-21、BF-21、OF-21。
+
+4. 直接导入 CWRU 压缩包地址或已解压文件夹
+   python 马万腾-毕业设计完整代码.py --mode import-cwru --cwru-source CWRU数据集.zip
+
+   也可以使用 URL：
+   python 马万腾-毕业设计完整代码.py --mode import-cwru --cwru-source https://example.com/CWRU.zip
+
+   程序会自动下载/解压 ZIP 或 TAR，读取 CWRU .mat 文件中的 DE_time 振动通道，
+   按论文的10类故障标签和四个工况整理成 prepared_transfer_data 里的 X.npy/y.npy、
+   X1.npy/y1.npy、X2.npy/y2.npy、X3.npy/y3.npy。
+
+   默认只取 12k Drive End 数据和 Normal Baseline 数据，外圈故障默认取 6 点钟位置。
+   如果要导入所有外圈位置，可加：
+   --outer-position all
+
+   注意：RAR 压缩包需要系统安装 7-Zip/unrar 才能自动解压；否则请先手动解压为文件夹。
+
+5. 使用训练好的模型诊断新输入文件
+   python 马万腾-毕业设计完整代码.py --mode diagnose --input-file 新数据.csv --model-dir 马万腾-毕业设计完整代码_运行结果\train_results\test_4_1797rpm --method DANN
+
+   输出文件位于：
+   马万腾-毕业设计完整代码_运行结果\diagnosis_result
+
+6. 手动生成论文固定图表
+   python 马万腾-毕业设计完整代码.py --mode paper
+
+   该模式只是辅助生成论文图表，不是默认程序逻辑。
